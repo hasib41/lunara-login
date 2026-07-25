@@ -1,0 +1,471 @@
+/* ============================================================
+   LUNARA — moonlit desert glass sign-in
+   A single photographic scene: a full moon over rolling dunes,
+   a distant camel caravan on the ridge. Depth (parallax + tilt +
+   sheen), atmosphere (moon bloom, stardust, shooting stars,
+   wind-blown sand) and card micro-interactions layered on top.
+   Vanilla, dependency-free. Sibling to 19-nocturne.
+   ============================================================ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  /* the source photo is already graded cool-blue, so only a gentle lift */
+  --grade-scene: saturate(1.06) contrast(1.03) brightness(1.0);
+
+  --accent: #a9c4ff;      /* moonlight blue */
+  --accent-2: #6f83ff;    /* deeper periwinkle */
+  --ok: #7fe3d6;          /* oasis aqua (success) */
+  --ok-2: #2fb8a6;
+  --ink: #eef2ff;
+  --muted: rgba(239, 243, 255, 0.66);
+  --line: rgba(255, 255, 255, 0.14);
+  --night: #070b18;       /* deep indigo night, matches the sky edges */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+html, body {
+  background: var(--night);
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.scene {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+}
+
+/* ---------- scene photograph (deepest plane) ---------- */
+/* wrapper carries the cursor parallax; the img inside does a slow Ken-Burns drift */
+.bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translate3d(var(--px, 0), var(--py, 0), 0);
+}
+.bg__img {
+  position: absolute;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  object-fit: cover;
+  object-position: 42% 42%;    /* bias the crop to keep the moon (upper-left) in frame */
+  filter: var(--grade-scene);
+  animation: kenburns 46s ease-in-out infinite alternate;
+}
+@keyframes kenburns {
+  0%   { transform: scale(1.04) translate(-1.1%, -0.5%); }
+  100% { transform: scale(1.12) translate(1.3%,  0.9%); }
+}
+
+/* twinkling stars over the baked sky (spawned by JS) */
+.stars { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: #eaf1ff;
+  box-shadow: 0 0 4px 1px rgba(200, 220, 255, 0.55);
+  animation: twinkle-star var(--tw, 3s) ease-in-out infinite;
+}
+@keyframes twinkle-star { 0%, 100% { opacity: 0.08; transform: scale(0.65); } 50% { opacity: 1; transform: scale(1); } }
+
+/* soft bloom around the baked-in moon (upper-left in the landscape frame) */
+.moonglow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(30vh 30vh at 33% 24%, rgba(200, 216, 255, 0.4), rgba(160, 190, 255, 0.1) 46%, transparent 66%);
+  animation: moonbreathe 9s ease-in-out infinite;
+}
+@keyframes moonbreathe { 0%, 100% { opacity: 0.7; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+
+/* cinematic grade: lift the sky, sink the horizon and the base */
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% 4%, rgba(150, 180, 255, 0.18), transparent 52%),
+    linear-gradient(180deg, rgba(6, 10, 24, 0.4) 0%, rgba(6, 10, 24, 0) 30%, rgba(6, 10, 24, 0.52) 100%);
+}
+
+/* ---------- camel caravan crossing the ridge ---------- */
+.caravan {
+  position: absolute;
+  z-index: 3;
+  top: 58.5%;
+  left: 0;
+  width: clamp(150px, 18vw, 280px);
+  height: auto;
+  opacity: 0.95;
+  filter: brightness(0.94) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+  will-change: transform;
+  /* negative delay starts it already on the ridge, so camels are on-screen at load */
+  animation: cross 22s linear -6s infinite;
+}
+@keyframes cross {   /* camels face left → walk leftward, loop off-screen to off-screen */
+  0%   { transform: translateX(108vw); }
+  100% { transform: translateX(-22vw); }
+}
+
+/* ---------- wind-blown sand lifting off the lit crest ---------- */
+.sand {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translate3d(var(--px, 0), var(--py, 0), 0);
+}
+.sand__wisp {
+  position: absolute;
+  width: clamp(240px, 34vw, 480px);
+  aspect-ratio: 900 / 374;
+  background: url("sand.webp") no-repeat center / contain;
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+.sand .w1 { top: 82%; transform: scale(0.9);            animation: blow 19s linear infinite; }
+.sand .w2 { top: 88%; transform: scaleX(-1) scale(1.1); animation: blow 26s linear infinite 6s; }
+.sand .w3 { top: 92%; transform: scale(0.7);            animation: blow 15s linear infinite 12s; }
+@keyframes blow {
+  0%   { opacity: 0; transform: translate(-40vw, 6px)  scale(0.85); }
+  18%  { opacity: 0.5; }
+  82%  { opacity: 0.5; }
+  100% { opacity: 0; transform: translate(118vw, -18px) scale(1.05); }
+}
+
+/* ---------- nearest foreground dune ---------- */
+.dune {
+  position: absolute;
+  z-index: 7;
+  left: 0;
+  bottom: -1%;
+  width: 100%;
+  height: auto;
+  filter: brightness(0.66) saturate(0.9) contrast(1.02);
+  transform: scale(1.06) translate3d(var(--px, 0), var(--py, 0), 0);
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+
+/* ---------- shooting stars (spawned by JS) ---------- */
+.shooting { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.streak {
+  position: absolute;
+  height: 2px;
+  width: var(--len, 180px);
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, rgba(233, 240, 255, 0.08), rgba(233, 240, 255, 0.95));
+  filter: drop-shadow(0 0 6px rgba(200, 220, 255, 0.85));
+  transform: rotate(var(--ang, 20deg)) translateX(0) scaleX(0.2);
+  opacity: 0;
+  animation: shoot var(--sdur, 1.1s) cubic-bezier(0.3, 0.5, 0.6, 1) forwards;
+}
+@keyframes shoot {
+  0%   { opacity: 0;   transform: rotate(var(--ang)) translateX(0)             scaleX(0.2); }
+  10%  { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { opacity: 0;   transform: rotate(var(--ang)) translateX(var(--travel)) scaleX(1); }
+}
+
+/* ---------- drifting stardust (one Canvas — hundreds of particles) ---------- */
+/* canvas is a replaced element: inset:0 alone won't stretch it, so size it explicitly */
+.dust { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+
+/* ---------- card ---------- */
+.login-stage { position: relative; z-index: 200; perspective: 1100px; }
+.login-wrap { will-change: transform; }
+
+.login {
+  position: relative;
+  width: min(92vw, 430px);
+  padding: 40px 40px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  border-radius: 26px;
+  color: var(--ink);
+  background: linear-gradient(160deg, rgba(30, 40, 82, 0.56), rgba(12, 16, 38, 0.32));
+  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 40px 80px rgba(0, 0, 0, 0.52),
+    0 2px 10px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+}
+
+/* pointer-tracking sheen on the glass */
+.login__sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.16), transparent 42%);
+  opacity: 0.9;
+}
+
+.login__head { display: flex; flex-direction: column; gap: 3px; }
+.brand {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.82rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.brand svg { width: 17px; height: 17px; }
+.login__head h1 { font-size: 1.95rem; font-weight: 600; letter-spacing: -0.02em; }
+.login__head .sub { margin-top: 2px; font-size: 0.9rem; font-weight: 300; color: var(--muted); }
+
+/* floating-label field */
+.field { position: relative; }
+.field input {
+  width: 100%;
+  padding: 20px 16px 8px;
+  font-size: 1rem;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: none;
+  transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+#password { padding-right: 46px; }
+.field input:focus {
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 0 3px rgba(111, 131, 255, 0.28);
+}
+.field label {
+  position: absolute;
+  left: 16px; top: 15px;
+  font-size: 1rem;
+  color: var(--muted);
+  pointer-events: none;
+  transform-origin: left top;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+.field input:focus + label,
+.field input:not(:placeholder-shown) + label {
+  transform: translateY(-10px) scale(0.72);
+  color: var(--accent);
+}
+
+/* password reveal */
+.reveal {
+  position: absolute;
+  right: 8px; top: 50%;
+  transform: translateY(-50%);
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 9px;
+  color: var(--muted); cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.reveal:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+.reveal svg { width: 20px; height: 20px; }
+.reveal .icon-off { display: none; }
+.reveal.is-on .icon-on { display: none; }
+.reveal.is-on .icon-off { display: block; }
+
+/* remember / forgot row */
+.row { display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; }
+.check { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; color: var(--muted); user-select: none; }
+.check input { position: absolute; opacity: 0; width: 0; height: 0; }
+.check__box {
+  width: 18px; height: 18px; border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  display: grid; place-items: center;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.check__box::after {
+  content: ""; width: 5px; height: 9px;
+  border: 2px solid #0a1024; border-top: 0; border-left: 0;
+  transform: rotate(45deg) scale(0); margin-top: -2px;
+  transition: transform 0.18s ease;
+}
+.check input:checked + .check__box { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; }
+.check input:checked + .check__box::after { transform: rotate(45deg) scale(1); }
+.check input:focus-visible + .check__box { box-shadow: 0 0 0 3px rgba(111, 131, 255, 0.35); }
+
+.link { color: var(--accent); text-decoration: none; transition: color 0.2s ease; }
+.link:hover { text-decoration: underline; }
+
+/* submit — a little door (from 20-den / 27-portal, re-themed moonlit):
+   a stickman walks through the opening door on sign-in, then it settles to the aqua check. */
+.btn {
+  position: relative;
+  margin-top: 2px;
+  min-height: 56px;
+  padding: 0 14px 0 22px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 1rem; font-weight: 600;
+  color: #0a1024;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border: none; border-radius: 12px; cursor: pointer; isolation: isolate;
+  box-shadow: 0 12px 26px rgba(111, 131, 255, 0.42);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease, background 0.3s ease;
+}
+.btn:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 16px 32px rgba(111, 131, 255, 0.55); }
+.btn:active { transform: translateY(0); }
+.btn:disabled { cursor: default; }
+.btn__label { position: relative; z-index: 1; letter-spacing: 0.01em; white-space: nowrap; transition: opacity 0.3s ease; }
+.btn.walking .btn__label { opacity: 0.55; }
+
+/* the door icon: a warm-lit doorway + a panel that swings open */
+.dooric { position: relative; width: 62px; height: 38px; flex: none; perspective: 300px; z-index: 1; transition: opacity 0.3s ease; }
+.dooric__frame {
+  position: absolute; right: 0; top: 2px; width: 28px; height: 34px;
+  border-radius: 5px; overflow: hidden;
+  background: linear-gradient(180deg, #16264a, #0a1428);
+  box-shadow: inset 0 0 0 1.5px rgba(10, 16, 36, 0.35);
+}
+.dooric__glow {
+  position: absolute; inset: 0;
+  background: radial-gradient(62% 72% at 50% 46%, rgba(255, 234, 194, 0.95), rgba(255, 210, 150, 0) 72%);
+  opacity: 0; transition: opacity 0.35s var(--ease-out);
+}
+.dooric__panel {
+  position: absolute; right: 0; top: 2px; width: 28px; height: 34px; border-radius: 5px;
+  background: linear-gradient(180deg, #93a8f5, #6f83ff 55%, #4a5bd0);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3), inset -6px 0 10px rgba(0, 0, 0, 0.28);
+  transform-origin: right center; transform: rotateY(0deg);
+  transition: transform 0.42s var(--ease-out);
+  backface-visibility: hidden;
+}
+.dooric__handle {
+  position: absolute; left: 4px; top: 50%; width: 2.5px; height: 10px; border-radius: 2px;
+  transform: translateY(-50%); background: linear-gradient(180deg, #fff, #cfe0ff);
+}
+.dooric__person {
+  position: absolute; left: 2px; bottom: 2px; color: #0a1024;
+  transition: transform 0.74s var(--ease-out), opacity 0.3s var(--ease-out) 0.36s;
+}
+.dooric__person svg { display: block; overflow: visible; }
+
+/* stickman rig — each limb pivots at its joint (fill-box top = the joint) */
+.leg, .arm, .shin { transform-box: fill-box; transform-origin: 50% 0; }
+.person__bob, .person { transform-box: fill-box; transform-origin: 50% 100%; }
+.leg--front { transform: rotate(11deg); }
+.leg--back  { transform: rotate(-11deg); }
+.arm--front { transform: rotate(-9deg); }
+.arm--back  { transform: rotate(9deg); }
+.leg--front .shin, .leg--back .shin { transform: rotate(7deg); }
+.person { transition: transform 0.25s var(--ease-out); }
+
+/* the walk cycle — thighs & arms swing in opposite phase, knees bend, body bobs */
+.btn.walking .person { transform: rotate(4deg); }
+.btn.walking .leg--front { animation: thighF 0.46s linear infinite; }
+.btn.walking .leg--back  { animation: thighB 0.46s linear infinite; }
+.btn.walking .leg--front .shin { animation: shinF 0.46s linear infinite; }
+.btn.walking .leg--back  .shin { animation: shinB 0.46s linear infinite; }
+.btn.walking .arm--front { animation: armF 0.46s linear infinite; }
+.btn.walking .arm--back  { animation: armB 0.46s linear infinite; }
+.btn.walking .person__bob { animation: bob 0.23s linear infinite; }
+@keyframes thighF { 0%,100% { transform: rotate(26deg); }  50% { transform: rotate(-24deg); } }
+@keyframes thighB { 0%,100% { transform: rotate(-24deg); } 50% { transform: rotate(26deg); } }
+@keyframes armF   { 0%,100% { transform: rotate(-24deg); } 50% { transform: rotate(24deg); } }
+@keyframes armB   { 0%,100% { transform: rotate(24deg); }  50% { transform: rotate(-24deg); } }
+@keyframes shinF  { 0% { transform: rotate(8deg); }  25% { transform: rotate(48deg); } 55% { transform: rotate(10deg); } 100% { transform: rotate(8deg); } }
+@keyframes shinB  { 0% { transform: rotate(34deg); } 30% { transform: rotate(6deg); }  78% { transform: rotate(44deg); } 100% { transform: rotate(34deg); } }
+@keyframes bob    { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-1.4px); } }
+
+/* the sequence: door opens → stickman walks through → door closes */
+.btn.dooropen .dooric__panel { transform: rotateY(72deg); }
+.btn.dooropen .dooric__glow { opacity: 0.95; }
+.btn.out .dooric__person { transform: translateX(36px) scale(0.72); opacity: 0; }
+
+/* success — settle to the aqua check */
+.btn__check { position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; opacity: 0; transition: opacity 0.25s ease; }
+.btn.is-success { background: linear-gradient(135deg, var(--ok), var(--ok-2)); box-shadow: 0 12px 26px rgba(47, 184, 166, 0.45); }
+.btn.is-success .btn__label,
+.btn.is-success .dooric { opacity: 0; }
+.btn.is-success .btn__check { opacity: 1; }
+
+.status { min-height: 0; font-size: 0.8rem; color: var(--muted); text-align: center; }
+.status:empty { display: none; }
+
+/* divider */
+.divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.72rem; letter-spacing: 0.02em; }
+.divider::before, .divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+
+/* social buttons */
+.socials { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.social {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: var(--ink); font-size: 0.9rem; font-weight: 500; cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+.social:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.24); transform: translateY(-1px); }
+.social svg { width: 18px; height: 18px; }
+
+.foot { text-align: center; font-size: 0.85rem; color: var(--muted); }
+
+/* ---------- entrance (progressive-enhancement gated on html.js) ---------- */
+html.js .login-wrap {
+  opacity: 0;
+  transform: translateY(28px) scale(0.985);
+  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+html.js .login-stage.is-in .login-wrap { opacity: 1; transform: none; }
+html.js .login > :not(.login__sheen) {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+html.js .login-stage.is-in .login > :not(.login__sheen) { opacity: 1; transform: none; }
+html.js .login-stage.is-in .login > :nth-child(2) { transition-delay: 0.06s; }
+html.js .login-stage.is-in .login > :nth-child(3) { transition-delay: 0.12s; }
+html.js .login-stage.is-in .login > :nth-child(4) { transition-delay: 0.18s; }
+html.js .login-stage.is-in .login > :nth-child(5) { transition-delay: 0.24s; }
+html.js .login-stage.is-in .login > :nth-child(6) { transition-delay: 0.30s; }
+html.js .login-stage.is-in .login > :nth-child(7) { transition-delay: 0.36s; }
+html.js .login-stage.is-in .login > :nth-child(8) { transition-delay: 0.42s; }
+html.js .login-stage.is-in .login > :nth-child(9) { transition-delay: 0.48s; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 480px) {
+  .login { padding: 34px 26px 30px; }
+  .login__head h1 { font-size: 1.65rem; }
+  .bg__img { object-position: 34% 30%; }
+  .caravan { top: 52%; }
+}
+
+/* ---------- accessibility: calm scene for reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .moonglow, .streak, .bg__img, .star { animation: none !important; }
+  .btn.walking .leg, .btn.walking .arm, .btn.walking .person__bob { animation: none !important; }
+  .caravan, .sand, .shooting, .stars, .dust { display: none; }
+  html.js .login-wrap,
+  html.js .login > :not(.login__sheen) {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .login { transform: none !important; }
+}
